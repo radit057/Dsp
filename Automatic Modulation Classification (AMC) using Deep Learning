@@ -1,0 +1,174 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import signal
+from scipy.fft import fft
+
+# =====================================================
+# PARAMETERS
+# =====================================================
+Fs = 1000          # Sampling frequency
+N = 32             # Number of samples
+R = 44             # Given
+
+# =====================================================
+# 1. SYSTEM (TRANSFER FUNCTION)
+# =====================================================
+# y[n] = x[n] - x[n-1] + 4y[n-1] - 4y[n-2]
+
+b = [1, -1]
+a = [1, -4, 4]
+
+print("Transfer Function Coefficients:")
+print("Numerator:", b)
+print("Denominator:", a)
+
+# =====================================================
+# 2. IMPULSE RESPONSE
+# =====================================================
+imp = np.zeros(20)
+imp[0] = 1
+h = signal.lfilter(b, a, imp)
+
+plt.figure()
+plt.stem(h)
+plt.title("Impulse Response h[n]")
+plt.xlabel("n")
+plt.ylabel("h[n]")
+plt.grid()
+
+# =====================================================
+# 3. INPUT SIGNAL x[n]
+# =====================================================
+# x[n] = 6 + 2sin(0.2πn)
+
+n = np.arange(0, N)
+x = 6 + 2*np.sin(0.2*np.pi*n)
+
+plt.figure()
+plt.stem(n, x)
+plt.title("Input Signal x[n]")
+plt.grid()
+
+# =====================================================
+# 4. OUTPUT y[n] (SECOND SYSTEM)
+# =====================================================
+# y[n] = x[n] + R*y[n-1]
+
+y = np.zeros(N)
+for i in range(N):
+    if i == 0:
+        y[i] = x[i]
+    else:
+        y[i] = x[i] + R*y[i-1]
+
+plt.figure()
+plt.stem(n, y)
+plt.title("Output Signal y[n]")
+plt.grid()
+
+# =====================================================
+# 5. POLE-ZERO PLOT
+# =====================================================
+z, p, k = signal.tf2zpk(b, a)
+
+plt.figure()
+plt.scatter(np.real(z), np.imag(z), marker='o', label='Zeros')
+plt.scatter(np.real(p), np.imag(p), marker='x', label='Poles')
+
+theta = np.linspace(0, 2*np.pi, 200)
+plt.plot(np.cos(theta), np.sin(theta), 'r--', label='Unit Circle')
+
+plt.axhline(0)
+plt.axvline(0)
+plt.legend()
+plt.title("Pole-Zero Plot")
+plt.grid()
+plt.axis('equal')
+
+# =====================================================
+# 6. ROC (VISUAL + PRINT)
+# =====================================================
+r = np.max(np.abs(p))
+print("ROC: |z| >", r)
+
+plt.figure()
+plt.scatter(np.real(p), np.imag(p), marker='x', label='Poles')
+plt.plot(np.cos(theta), np.sin(theta), 'r--')
+
+circle = plt.Circle((0,0), r, fill=False, linestyle='--')
+plt.gca().add_patch(circle)
+
+plt.title("ROC Visualization")
+plt.legend()
+plt.grid()
+
+# =====================================================
+# 7. STABILITY CHECK
+# =====================================================
+if np.all(np.abs(p) < 1):
+    print("System is STABLE")
+else:
+    print("System is UNSTABLE")
+
+# =====================================================
+# 8. FREQUENCY RESPONSE (MAGNITUDE & PHASE)
+# =====================================================
+w, H = signal.freqz(b, a)
+
+plt.figure()
+plt.plot(w/np.pi, np.abs(H))
+plt.title("Magnitude Response")
+plt.xlabel("Normalized Frequency")
+plt.grid()
+
+plt.figure()
+plt.plot(w/np.pi, np.angle(H))
+plt.title("Phase Response")
+plt.xlabel("Normalized Frequency")
+plt.grid()
+
+# =====================================================
+# 9. FFT (x[n] and y[n])
+# =====================================================
+X = fft(x, 32)
+Y = fft(y, 32)
+
+plt.figure()
+plt.stem(np.abs(X))
+plt.title("FFT of x[n]")
+plt.grid()
+
+plt.figure()
+plt.stem(np.abs(Y))
+plt.title("FFT of y[n]")
+plt.grid()
+
+# =====================================================
+# 10. CHEBYSHEV TYPE-I FILTER (3rd ORDER)
+# =====================================================
+b_cheb, a_cheb = signal.cheby1(3, 1, 0.3)
+
+w_c, H_c = signal.freqz(b_cheb, a_cheb)
+
+plt.figure()
+plt.plot(w_c/np.pi, 20*np.log10(np.abs(H_c)+1e-10))
+plt.title("Chebyshev Type-I Magnitude Response")
+plt.grid()
+
+plt.figure()
+plt.plot(w_c/np.pi, np.angle(H_c))
+plt.title("Chebyshev Phase Response")
+plt.grid()
+
+# Filtered signal
+y_cheb = signal.lfilter(b_cheb, a_cheb, x)
+
+plt.figure()
+plt.stem(n, y_cheb)
+plt.title("Filtered Output (Chebyshev)")
+plt.grid()
+
+# =====================================================
+# SHOW ALL PLOTS
+# =====================================================
+plt.show()
